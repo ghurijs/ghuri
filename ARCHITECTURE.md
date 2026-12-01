@@ -831,6 +831,26 @@ like caches and storages: `cloudflareEmailBackend({ binding })`, `resendBackend(
 console in `DEBUG`, `ImproperlyConfigured` otherwise); `message()` returns a `MIMEPart`; no `attachFile()`; `ADMINS` /
 `MANAGERS` are address strings. `@ghuri/mail/testing`: `outbox`, `useOutbox()`, `restoreEmailBackend()`, `clearOutbox()`.
 
+**admin themes** (as built, github.com/ghurijs/admin): the seam that replaces Django's template loader. Every page
+and form fragment the admin renders is a Hono JSX component looked up in an `AdminTheme` object (`Page`,
+`Breadcrumbs`, `MessageList`, `AppList`, `IndexPage`, `AppIndexPage`, `LoginPage`, `LoggedOutPage`,
+`PasswordFormPage`, `PasswordChangeDonePage`, `MessagePage`, `DatabaseErrorPage`, `AutocompleteResults`,
+`ChangeListPage`, `ChangeFormPage`, `DeleteConfirmationPage`, `DeleteSelectedConfirmationPage`, `HistoryPage`,
+`Fieldset`, `InlineFormset`, `SubmitRow`, `Widget`, `ErrorList`) plus `static: Record<name, file>` served at
+`<admin>/static/<path:name>` (the default theme's `admin.css` / `admin.js`). Lookup is explicit, not a hono/jsx
+context: `eachContext()` puts the theme on `ctx.theme`, page components compose through it (`<ctx.theme.Page …>`),
+`Fieldset` / `InlineFormset` take `ctx`, and the leaves (`Widget`, `ErrorList`, `SubmitRow`, `AutocompleteResults`)
+take none (the autocomplete fragment is rendered without `eachContext()`, which would consume flash messages).
+Resolution: `AdminSite.theme` (class field, constructor option or assignment; a full theme or a partial one merged
+onto `defaultTheme`) → the theme installed with `setAdminTheme()` (what a skin's `AppConfig.ready()` calls, so a
+skin is enabled by `INSTALLED_APPS` alone) → `defaultTheme`; `site.getTheme()` returns it. `createTheme(overrides,
+base?)` validates component names (`ImproperlyConfigured`) and merges static files (`null` removes one). A file
+that differs from the default theme's gets `?v=<VERSION>-<hash>` in `staticUrl()`; ETags are
+`"<VERSION>-<hash>"`. Default output is byte-identical to the pre-theme admin. Not themable: `ModelAdmin` view
+logic, the view models passed as props (`FieldsetView`, `ResultRow`, …), JSON responses, and content that
+`ModelAdmin` builds as JSX before rendering (`display()` cells, the action checkbox, readonly field values,
+`UserAdmin`'s password summary).
+
 **tenants** (as built, github.com/ghurijs/tenants): shared-schema only (one database, a tenant FK per row), because
 schema-per-tenant does not exist on D1/SQLite. `tenantModel({ field, to, relatedName, uuidPk })` / `TenantModel` give a
 tenant FK, `objects` (`TenantManager`; the filter is added when the QuerySet runs, including as a subquery) and
