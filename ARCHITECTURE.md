@@ -44,6 +44,7 @@ One GitHub repo per package under `github.com/ghurijs`. npm scope `@ghuri`. All 
 | `rest` | `@ghuri/rest` | Serializers, APIView, generics, ViewSets, Routers, permissions, pagination, filters, throttling, OpenAPI, browsable docs | core, orm |
 | `storage` | `@ghuri/storage` | Storage API, R2 / S3 / filesystem / memory backends, `FileField`/`ImageField` | core, orm |
 | `admin` | `@ghuri/admin` | Django-admin clone (SSR with Hono JSX + htmx) | core, orm, auth, (optional) storage |
+| `admin-theme` | `@ghuri/admin-theme` | Opt-in modern skin for the admin (django-unfold in spirit): Tailwind compiled at package build time and served as an admin static file, sidebar shell, light/dark, tabs, icons; installs itself with `setAdminTheme()` from `AdminThemeConfig.ready()`, configured by `ADMIN_THEME` | core, admin |
 | `agents` | `@ghuri/agents` | Agent classes, model/viewset tools, conversation memory, MCP server | core, orm, rest, `ai` |
 | `graphql` | `@ghuri/graphql` | graphene-django-style GraphQL: model types, Relay connections and filters, serializer mutations, `GraphQLView` (section 15) | core, orm, `graphql`, (optional) rest |
 | `realtime` | `@ghuri/realtime` | Channels-style WebSocket consumers, rooms (Durable Objects on Workers, in-process on Node), channel layer, test communicator | core, (optional) auth, rest |
