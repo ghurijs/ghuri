@@ -869,6 +869,27 @@ logic, the view models passed as props (`FieldsetView`, `ResultRow`, …), JSON 
 `ModelAdmin` builds as JSX before rendering (`display()` cells, the action checkbox, readonly field values,
 `UserAdmin`'s password summary).
 
+**admin related objects, single-object actions, range filters** (as built, 0.1.0-alpha.3):
+- *Related-object links* are Django's `RelatedFieldWidgetWrapper`: FK / M2M widgets whose model is registered on the
+  same site get add / change / delete / view links, each gated by the related admin's permission; `canAddRelated`,
+  `canChangeRelated`, `canDeleteRelated`, `canViewRelated` are `FormField` options (through `formfieldOverrides` or
+  `formfieldForDbField()`). `_popup=1` renders the add, change and delete views without the site chrome and answers
+  with `PopupResponsePage`. **Deliberate difference from Django:** the response is not only `opener.dismiss…()` calls;
+  it posts `{ type: 'ghuri:admin:popup-response', action, value, obj, newValue? }` to `window.opener` and
+  `window.parent` (same origin), so a theme can host the form in an iframe (the admin theme's side drawer).
+  `_to_field` is validated as in Django.
+- *Single-object actions* have no Django equivalent; names follow django-unfold: `actionsRow`, `actionsDetail`,
+  `actionsSubmitLine`, each a list of method names or `action()` functions. Row and detail actions get `(c, objectId)`
+  and run by POST to `<id>/actions/<name>/`; submit-line actions get `(c, obj)` after the save. `action()` gains
+  `confirm`, `primary` and `icon`; `permissions` are checked per object.
+- *List filters* beyond Django's, opted into in `listFilter`: `DateRangeFilter` (`<field>__from` / `<field>__to`,
+  inclusive), `NumericRangeFilter` (`__gte` / `__lte`), `MultipleChoicesFilter` (`__in`) and `MultipleRelatedFilter`,
+  the multiple ones with per-value counts. Bad input is ignored with a warning message, as Django does for bad
+  lookups.
+- *For themes:* `AdminContext.site`, `ModelForm.modelAdmin`, `ResultRow.deleteUrl`, `field.meta.related` and
+  `field.meta.file` (accepted types from `FileExtensionValidator`; no size limit, `@ghuri/storage` has no size
+  validator).
+
 **tenants** (as built, github.com/ghurijs/tenants): shared-schema only (one database, a tenant FK per row), because
 schema-per-tenant does not exist on D1/SQLite. `tenantModel({ field, to, relatedName, uuidPk })` / `TenantModel` give a
 tenant FK, `objects` (`TenantManager`; the filter is added when the QuerySet runs, including as a subquery) and
