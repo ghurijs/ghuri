@@ -813,7 +813,16 @@ under READ COMMITTED an UPDATE that waited for another re-checks its own WHERE o
 subquery's, and the earlier `WHERE pk IN (SELECT …)` let two concurrent `filter({ pk, status }).update(…)` calls
 both return 1 (the `@ghuri/tasks` database backend claims tasks this way). The subquery form remains for filters
 that need a join, an annotation, an aggregate or a slice; such an update is not a safe claim on Postgres. SQLite,
-D1 and PGlite run one statement at a time and were never affected. `delete()` is unchanged.
+D1 and PGlite run one statement at a time and were never affected.
+
+**orm delete() SQL** (as built, 0.1.0-alpha.8): a fast delete (a model with no delete signal receivers and no
+relations that need emulation: one statement) writes a plain filter the same way, `DELETE FROM "t" AS "U0" WHERE
+("U0"."x" = …)`, so it re-checks its filter after waiting for a concurrent UPDATE of the row; before, it used `pk IN
+(SELECT …)` and could delete a row that no longer matched. As in Django, a delete that collects rows first (cascades,
+`PROTECT`/`RESTRICT`/`SET_NULL`/`SET_DEFAULT`/`SET()` relations, or signal receivers) is not a compare-and-set: it
+reads the rows, then deletes by primary key, with no re-check in between, and every caller that collected a row
+sends `preDelete`/`postDelete` even when another connection removed the row first. Row counts are true in both
+paths (several connections deleting one row report it once). Claim such a row with `update()` before deleting it.
 
 **auth** (as built): app labels `contenttypes`, `auth`, `sessions`, `authtoken`, `token_blacklist`; Django table names
 (`auth_user`, `django_content_type`, `django_session`, …); hashes/signing/sessions byte-compatible with Django; default PBKDF2
