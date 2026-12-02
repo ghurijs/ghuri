@@ -807,6 +807,14 @@ model) instead of keeping them in state with no database effect. `makemigrations
 any model named by a swappable setting and records `swappable` in `CreateModel` options (not an `AlterModelOptions`
 key). `@ghuri/auth` keeps its own `migrationsForUserModel()` adapter for its bundled files.
 
+**orm update() SQL** (as built, 0.1.0-alpha.7): `QuerySet.update()` writes a plain filter into the UPDATE's own WHERE,
+`UPDATE "t" AS "U0" SET … WHERE ("U0"."x" = …)`, so it is a compare-and-set between concurrent Postgres connections:
+under READ COMMITTED an UPDATE that waited for another re-checks its own WHERE on the new row version, but never a
+subquery's, and the earlier `WHERE pk IN (SELECT …)` let two concurrent `filter({ pk, status }).update(…)` calls
+both return 1 (the `@ghuri/tasks` database backend claims tasks this way). The subquery form remains for filters
+that need a join, an annotation, an aggregate or a slice; such an update is not a safe claim on Postgres. SQLite,
+D1 and PGlite run one statement at a time and were never affected. `delete()` is unchanged.
+
 **auth** (as built): app labels `contenttypes`, `auth`, `sessions`, `authtoken`, `token_blacklist`; Django table names
 (`auth_user`, `django_content_type`, `django_session`, …); hashes/signing/sessions byte-compatible with Django; default PBKDF2
 100,000 iterations (higher counts verified via JS fallback and rehashed on login). REST auth classes in `@ghuri/auth/rest`.
