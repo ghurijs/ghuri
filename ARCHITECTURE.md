@@ -865,6 +865,21 @@ skipped the update; no signals, like `bulkCreate()`. The DO UPDATE parameters co
 `@ghuri/tenants` refuses a tenant-scoped upsert whose conflict target lacks the tenant field (the conflicting row
 could be another tenant's) and one whose update changes the tenant.
 
+**orm database defaults and generated fields** (as built, unreleased after 0.1.0-alpha.10): Django 5.0's expression
+`db_default` and `GeneratedField`. A field with a `dbDefault` and no `default` gets `DatabaseDefault` on new
+instances; INSERT writes `DEFAULT` on Postgres and the `dbDefault` expression itself on SQLite/D1 (no DEFAULT keyword
+in VALUES there), and `RETURNING` reads the stored values back, in `save()`, `bulkCreate()` and `upsert()`, so a
+database-generated primary key needs no second query and `id = NULL` is never sent. `GeneratedField({ expression,
+outputField, dbPersist })` reports the output field's `internalType`, is `editable: false`, is left out of every
+INSERT/UPDATE and refused by `update()`/`bulkUpdate()`/`upsert()`/`save({ updateFields })`; `save()` reads it back
+with `UPDATE … RETURNING` (Django needs `refresh_from_db()`). DDL: `DEFAULT (<expr>)` and `GENERATED ALWAYS AS (<expr>)
+STORED|VIRTUAL`, with parameters inlined as literals; Postgres refuses VIRTUAL (a Django system check; here raised
+when the column is created). Migrations: expressions deconstruct to `{ expression, args }`, `canonicalJson` compares them by
+that, and the writer emits code (`Now()`, `F('a').mul(F('b'))`, `new RawSQL('…')`) imported from
+`@ghuri/orm/migrations`. SQLite adds such columns by rebuilding the table without copying them (ALTER TABLE ADD COLUMN
+takes neither a non-constant DEFAULT nor a STORED generated column), and every rebuild skips generated columns.
+Altering a generated field other than renaming it raises Django's "Modifying GeneratedFields is not supported".
+
 **auth** (as built): app labels `contenttypes`, `auth`, `sessions`, `authtoken`, `token_blacklist`; Django table names
 (`auth_user`, `django_content_type`, `django_session`, …); hashes/signing/sessions byte-compatible with Django; default PBKDF2
 100,000 iterations (higher counts verified via JS fallback and rehashed on login). REST auth classes in `@ghuri/auth/rest`.

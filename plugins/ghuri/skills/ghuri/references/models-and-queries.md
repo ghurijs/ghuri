@@ -79,6 +79,10 @@ export class Comment extends Model({
 
 Common options (every field): `null`, `blank`, `default` (value or function), `dbDefault`, `choices` (`[value, label][]` or enum-like object), `primaryKey`, `unique`, `dbIndex`, `dbColumn`, `dbComment`, `editable`, `helpText`, `verboseName`, `validators`, `errorMessages`, `serialize`. A field with `null: true` is typed `T | null`. For text prefer `blank: true, default: ''` over `null: true`.
 
+`dbDefault` takes a value or an expression (`Now()`, `Value(3)`, `new Func('lower', [...])`, `new RawSQL('gen_random_uuid()')`, no `F()`): a new instance holds `DatabaseDefault` until saved, inserts write `DEFAULT` (Postgres) or the expression (SQLite/D1) and read the stored value back, so a DB-generated primary key works without `id = NULL`. `update({ f: new DatabaseDefault() })` resets a column.
+
+`GeneratedField({ expression: F('price').mul(F('qty')), outputField: new IntegerField(), dbPersist: true })` = Django's `GeneratedField`: `GENERATED ALWAYS AS (…) STORED` (`dbPersist: false` = VIRTUAL, SQLite/D1 only). Never written; `update()`/`bulkUpdate()`/`upsert()`/`save({ updateFields })` refuse it; inserts and `save()` read the computed value back. To change its expression, remove the field and add it again.
+
 Validators (from `@ghuri/orm`): `MinValueValidator`, `MaxValueValidator`, `MinLengthValidator`, `MaxLengthValidator`, `RegexValidator`, `EmailValidator`, `URLValidator`, `DecimalValidator`, `validateSlug`, `validateEmail`, `validateURL`, `validateIPv4Address`. Custom validator: a function that throws `ValidationError` (from `@ghuri/core`).
 
 ```ts
