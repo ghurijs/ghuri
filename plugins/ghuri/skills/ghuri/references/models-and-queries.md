@@ -207,6 +207,8 @@ for await (const p of Post.objects.filter({ published: true }).iterator(500)) { 
 | `get_or_create(slug=s, defaults={...})` | `getOrCreate({ slug: s }, { defaults: {...} })` -> `[obj, created]` |
 | `update_or_create(...)` | `updateOrCreate(lookup, { defaults, createDefaults })` -> `[obj, created]` |
 | `bulk_create(objs, batch_size=500)` | `bulkCreate(objs, { batchSize: 500, ignoreConflicts: true })` |
+| `bulk_create(objs, update_conflicts=True, unique_fields=[…], update_fields=[…])` | `bulkCreate(objs, { updateConflicts: true, uniqueFields: […], updateFields: […] })`; `updateFields` may also be `{ n: F('n').add(Excluded('n')) }` |
+| (raw SQL in Django) | `Model.objects.upsert(row, { conflict: ['a', 'b'] \| 'pk', update: { n: F('n').add(Excluded('n')) }, where?, returning?: ['n'] })`: one `INSERT … ON CONFLICT DO UPDATE … RETURNING`; returns the stored row, or `null` when `where` skipped it |
 | `bulk_update(objs, ['f'])` | `bulkUpdate(objs, ['f'], { batchSize })` -> number |
 | `in_bulk([1, 2])` (dict) | `inBulk([1, 2])` / `inBulk(slugs, { fieldName: 'slug' })` -> `Map` |
 | `qs.update(x=1)` | `await qs.update({ x: 1 })` -> number of rows (no signals, no save()) |
@@ -279,7 +281,7 @@ await conn.batch?.([
 ])
 ```
 
-On D1 prefer single statements (`qs.update()` with `F()`, `bulkCreate()`), batches, and idempotent multi-step code. Cascading deletes, `getOrCreate()` and `updateOrCreate()` also use `atomic()` internally, so they are not atomic on D1.
+On D1 prefer single statements (`qs.update()` with `F()`, `upsert()` instead of `getOrCreate()`/`updateOrCreate()`, `bulkCreate()`), batches, and idempotent multi-step code. Cascading deletes, `getOrCreate()` and `updateOrCreate()` also use `atomic()` internally, so they are not atomic on D1.
 
 ## Raw SQL and the Drizzle escape hatch
 

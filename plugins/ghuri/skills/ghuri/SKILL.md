@@ -62,7 +62,7 @@ It is brand new, so your instincts are wrong in predictable ways: the names are 
 8. **Views take a Hono `Context`** (`c`) and return a `Response` (`c.json(...)`, `json(c, data)`, `redirect(c, 'name')`, `c.html(<Page />)`). Only REST views/actions may return plain data.
 9. **Import from the right package**: auth decorators and `User` from `@ghuri/auth`; `TokenAuthentication`, `JWTAuthentication`, `SessionAuthentication`, `obtainAuthToken` from `@ghuri/auth/rest`; REST serializer field classes from `@ghuri/rest` (same names as ORM fields, different classes); Node-only modules (`@ghuri/core/node`, `@ghuri/orm/sqlite`, `@ghuri/orm/pglite`, `@ghuri/storage/fs`) never in Worker code paths.
 10. **Tests run with `npx ghuri test`** (Vitest, `src/**/tests.ts` and `*.test.ts`), using `setupTestDatabase()` from `@ghuri/orm/testing` and `APIClient` from `@ghuri/rest/testing`. Run them, plus `npx ghuri check`, after changes.
-11. **D1 has no transactions**: `atomic()` does not roll back there. Use single-statement writes (`qs.update()` with `F()`, `bulkCreate()`), `(await connections.get()).batch?.([...])`, or Postgres.
+11. **D1 has no transactions**: `atomic()` does not roll back there. Use single-statement writes (`qs.update()` with `F()`, `upsert()`, `bulkCreate()`), `(await connections.get()).batch?.([...])`, or Postgres.
 12. **Non-interactive commands**: pass `--no-input` (`makemigrations`, `migrate`, `createsuperuser`, `deploy`); prompts hang without a TTY. With `--no-input`, renames become remove + add, so give new NOT NULL fields a default.
 
 ## Workflows

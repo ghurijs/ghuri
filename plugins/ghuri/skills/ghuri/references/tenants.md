@@ -142,6 +142,7 @@ onQueue<{ storeId: string }>('inventory', async (batch) => {
 - Reads (`fetch`, `get`, `count`, `exists`, `aggregate`, `values`, iteration), subqueries, reverse relations, M2M managers and GraphQL: filtered to the tenant.
 - `save()` / `create()` / `bulkCreate()`: fill an empty tenant; refuse another tenant's object or an explicit key naming another tenant's row.
 - FKs to tenant-scoped models must point to the same tenant (`save`, `create`, `bulkCreate`, `bulkUpdate`, `update`).
+- `upsert()` / `bulkCreate({ updateConflicts })`: as `bulkCreate()`, and the conflict fields must include the tenant field (`conflict: ['store', 'handle']`, a `uniqueTogether` with the tenant); `'pk'` or a global unique field is refused with `CrossTenantError`. The update may not change the tenant.
 - `update(values)`: scoped; cannot change the tenant field or point FKs at another tenant. `bulkUpdate()`: refuses other tenants' objects and tenant changes. `delete()`: scoped; cascades follow same-tenant FKs. M2M `add()`: both sides in the current tenant.
 - Refusals throw `CrossTenantError`. FK checks cost one `COUNT` per field per write, cached for the request / `runAsTenant()` block.
 - The filter is added at run time, so `queryset = Product.objects.all()` on a viewset (or at module top level) is fine and is scoped per request.
