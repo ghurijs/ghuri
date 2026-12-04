@@ -849,6 +849,22 @@ reads the rows, then deletes by primary key, with no re-check in between, and ev
 sends `preDelete`/`postDelete` even when another connection removed the row first. Row counts are true in both
 paths (several connections deleting one row report it once). Claim such a row with `update()` before deleting it.
 
+**orm upserts** (as built, unreleased after 0.1.0-alpha.9): `bulkCreate({ updateConflicts, uniqueFields,
+updateFields })` follows Django 4.1, including its option checks and messages (`TypeError` / `FieldError` instead of
+`ValueError`) and 5.0's primary keys read back for inserted and updated rows; deliberately, an instance that
+already had a key (a default UUID) also gets the stored row's key, where Django keeps its own, which matches no row. Beyond Django, `updateFields` may be an
+object of field → value or expression, and `QuerySet.upsert(row, { conflict, update, where?, returning? })` inserts
+one row or updates the one it conflicts with: `INSERT … ON CONFLICT ("a", "b") DO UPDATE SET … [WHERE …] RETURNING
+…`, one text for Postgres, SQLite 3.24+ and D1. `Excluded('f')` compiles to `EXCLUDED."f"` and is refused outside
+`DO UPDATE`. Columns of the existing row in SET and WHERE are qualified with the table name (`"t"."f"`), because an
+unqualified one is ambiguous with `EXCLUDED` on Postgres. `conflict: 'pk'` expands to every member of a composite
+key. `upsert()` returns the stored row (an instance, or an object of the `returning` fields) and `null` when `where`
+skipped the update; no signals, like `bulkCreate()`. The DO UPDATE parameters count against `maxQueryParams` when
+`bulkCreate()` sizes its batches (D1: 100). Tested on SQLite, PGlite, D1 and a real Postgres server
+(`TEST_DATABASE_URL`): 40 concurrent increments add up exactly, and a raced replay with `where` is applied once.
+`@ghuri/tenants` refuses a tenant-scoped upsert whose conflict target lacks the tenant field (the conflicting row
+could be another tenant's) and one whose update changes the tenant.
+
 **auth** (as built): app labels `contenttypes`, `auth`, `sessions`, `authtoken`, `token_blacklist`; Django table names
 (`auth_user`, `django_content_type`, `django_session`, …); hashes/signing/sessions byte-compatible with Django; default PBKDF2
 100,000 iterations (higher counts verified via JS fallback and rehashed on login). REST auth classes in `@ghuri/auth/rest`.
