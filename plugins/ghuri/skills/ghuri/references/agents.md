@@ -123,7 +123,7 @@ export class SupportAgent extends Agent {
 | `static description` | Description of the `ask_<name>` MCP tool |
 | `static tools` | `{ name: tool({...}) }` implemented by same-named methods (no decorators) |
 | `model` | `'provider:model-id'` or `LanguageModel` (default `AGENTS.DEFAULT_MODEL`) |
-| `instructions` | string or `(ctx: AgentRunContext) => string \| Promise<string>` |
+| `instructions` | string, AI SDK system message(s) with `providerOptions` (e.g. `{ anthropic: { cacheControl: { type: 'ephemeral' } } }` for a prompt-cache breakpoint), or `(ctx) => …` returning either |
 | `tools` | array or record of toolkits, `tool({... execute})`, `AgentTool`s |
 | `permissionClasses` | REST permission classes for HTTP/MCP access |
 | `maxSteps`, `temperature`, `maxOutputTokens`, `providerOptions` | AI SDK call settings |
@@ -163,7 +163,11 @@ class OpsAgent extends Agent {
 }
 ```
 
-`ToolContext`: `user`, `agent?`, `conversationId?`, `toolCallId?`, `signal?`, `request?`. Errors: throw `ToolError(message, { status?, detail? })` for failures the model should see. Ghuri `PermissionDenied`/`Http404`/`ValidationError`/REST `APIException` are converted automatically; any other exception becomes "The tool failed with an internal error." (real message only with `DEBUG`) and is logged. Bad input -> `ToolInputError`. A run only throws for model/config errors. Duplicate tool names raise `ImproperlyConfigured`. Custom toolkits: extend `Toolkit` and implement `getTools(): AgentTool[]`.
+`ToolContext`: `user`, `agent?`, `conversationId?`, `toolCallId?`, `signal?`, `request?`. Errors: throw `ToolError(message, { status?, detail? })` for failures the model should see. Ghuri `PermissionDenied`/`Http404`/`ValidationError`/REST `APIException` are converted automatically; any other exception becomes "The tool failed with an internal error." (real message only with `DEBUG`) and is logged. Bad input -> `ToolInputError`. A run only throws for model/config errors. Duplicate tool names raise `ImproperlyConfigured`. Custom toolkits: extend `Toolkit` and implement `getTools(): AgentTool[]` (or `loadTools(ctx): Promise<AgentTool[]>` for per-run tools, awaited when a run starts).
+
+Confirmation: `needsApproval: true | (input, ctx) => boolean` on `tool()`/`@tool`; `needsApproval: true | 'writes' | ['delete'] | { action: … }` on `ModelTools`/`ViewSetTools`/`RouterTools`/`McpClientTools`. The run stops with `result.pendingApprovals` (`{ approvalId, toolCallId, toolName, input }`); `agent.resume(conversationId, [{ approvalId, approved, reason? }], { user })` continues (every pending one must be decided, else `InvalidApproval`). A new message denies pending calls. Decisions are single use (`agents.ToolApproval`, unique `approvalId`): a second resume or a race with a new message gets `ApprovalConflict` (409). Over MCP the MCP client decides approvals. Chat endpoint: `{ conversationId, approvals }`; MCP `ask_<agent>` takes `approvals`.
+
+Remote MCP tools: `new McpClientTools({ url, token: (ctx) => …, prefix, needsApproval: 'writes', checkUrl })` lists another server's tools per run (sorted by name), calls them over one session; a refused token -> `McpClientError` (status 401). Always set `checkUrl` for URLs that aren't fixed (no other SSRF guard); `'writes'` trusts the server's `readOnlyHint`, so prefer `{ '*': true, <read tool>: false }`. `getTools()` throws for it (tools exist only inside a run).
 
 ## HTTP: AgentRouter (examples/blog/src/urls.ts)
 
@@ -227,7 +231,7 @@ const s = await new SupportAgent().stream('Hi', { user })
 
 `RunOptions`: `user` (default anonymous), `conversationId`, `signal`, `memory`, `checkPermissions` (HTTP/MCP always check), `request`, `context` (-> `ctx.extra`), `title`.
 
-Memory: with `AgentsConfig` installed each run creates/extends a `Conversation` (UUID pk, `user`, `agent`, `title`, `metadata`) with `Message` rows (`role`, JSON `content`). Another user's id -> `ConversationNotFound` (404). Helpers: `createConversation`, `getConversation`, `loadMessages`, `saveMessages`, `memoryAvailable`. Not registered in the admin automatically.
+Memory: with `AgentsConfig` installed each run creates/extends a `Conversation` (UUID pk, `user`, `agent`, `title`, `metadata`) with `Message` rows (`role`, `content` as JSON text: read it with `message.parts()` / `toModelMessage()`), saved step by step (a failed run keeps executed tool calls). `owner: { field: value }` (or `Agent.getConversationOwner(user, request)`) owns conversations by the `static ownerFields` of a swapped conversation model instead of the auth user; owner conversations are never reachable without the owner. Another user's id -> `ConversationNotFound` (404). Helpers: `createConversation`, `getConversation`, `loadMessages`, `saveMessages`, `memoryAvailable`. Not registered in the admin automatically.
 
 Background runs (0.1.0-alpha.6+): with `@ghuri/tasks` installed (`TasksConfig` + `TASKS`, see tasks.md), `enqueue()` runs the agent as the `agents.run` task on the `TASKS` backend, 3 attempts, and returns its result:
 
@@ -237,9 +241,13 @@ await taskResult.refresh()                       // later: status READY / RUNNIN
 taskResult.returnValue                           // { conversationId, text, finishReason } once SUCCESSFUL
 ```
 
-The worker finds the agent by its router name (`AgentRouter.register()`); for an agent enqueued without a router call `registerAgent('name', AgentClass)` in a module the worker loads. Route the task with `AGENTS.TASK: { queueName: 'agents' }`. Messages are saved only when a run finishes, so retries don't duplicate them (tools that ran before a model error do run again).
+The worker finds the agent by its router name (`AgentRouter.register()`); for an agent enqueued without a router call `registerAgent('name', AgentClass)` in a module the worker loads. Route the task with `AGENTS.TASK: { queueName: 'agents' }`. A retry continues after the steps the failed attempt saved (messages carry the job's `runId`), so it neither duplicates the input nor repeats tool calls.
 
 Without `@ghuri/tasks` (or with `AGENTS.QUEUE_BINDING` set, or `AGENTS.ENQUEUE: 'queue'`) `enqueue()` sends a Cloudflare Queue job instead: `wrangler.jsonc` `"queues": { "producers": [{ "binding": "AGENTS_QUEUE", "queue": "agents" }], "consumers": [{ "queue": "agents" }] }`, then `agents.consumeQueue('agents')` once (e.g. in an `AppConfig.ready()`). Lower level: `enqueueRun(agent, input, opts)`, `consumeAgentQueue(queue, create)` (built on `onQueue` from `@ghuri/core`).
+
+## Cost and cache tokens
+
+`result.stepUsage` has every model call's usage (`inputTokenDetails.cacheReadTokens` / `cacheWriteTokens`) and `cost`; `result.cost` sums them. Set prices in `AGENTS.PRICES: { 'anthropic:claude-haiku-4-5': { input: 1, output: 5, cachedInput: 0.1, cacheWrite: 1.25, above?: { tokens, … } } }` ($ per million tokens) or a function `(model, usage) => dollars`. `Run` (TRACE_RUNS) stores `cost`, `cacheWriteTokens`, `stepUsage`; `runFinished` / `usageRecorded` carry `cost`. `stream.done` rejects with the provider's real error.
 
 ## Usage limits
 
