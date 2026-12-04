@@ -52,6 +52,7 @@ export class Comment extends Model({
 - Fields are passed as an object to `Model({...})`; you `extends` the returned class. Never declare fields as class properties.
 - `static Meta = {...}` replaces `class Meta:`. Use `declare` (never an initializer) for typing-only members (`objects`, reverse managers).
 - Implicit `id: new BigAutoField({ primaryKey: true })` unless a field sets `primaryKey: true`. `instance.pk` aliases the primary key.
+- Composite primary key (Django 5.2): `pk: new CompositePrimaryKey('productId', 'orderId')` (must be named `pk`; members non-null, local). `instance.pk` is an array; filter with `{ pk: [1, 'A755H'] }` / `{ pk__in: [[1, 'a'], [2, 'b']] }`. No FK / O2O / M2M can point at such a model (check `fields.E347`), the admin refuses it, rest/graphql/agents need a unique `lookupField` for detail lookups, and the key can't be added, removed or changed by a migration.
 - Property names are camelCase; columns are snake_case automatically (`createdAt` -> `created_at`, FK `author` -> `author_id`, attribute `authorId`). Table: `<appLabel>_<modelname>` (`blog_post`).
 - The model gets its app label from the `AppConfig` that lists it (`models = models` in `app.ts`). Outside INSTALLED_APPS (scripts) use `Meta.appLabel` or `registerModels('blog', models)`.
 - After any model change: `npx ghuri makemigrations` then `npx ghuri migrate`.

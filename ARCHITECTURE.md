@@ -807,6 +807,31 @@ model) instead of keeping them in state with no database effect. `makemigrations
 any model named by a swappable setting and records `swappable` in `CreateModel` options (not an `AlterModelOptions`
 key). `@ghuri/auth` keeps its own `migrationsForUserModel()` adapter for its bundled files.
 
+**orm composite primary keys** (as built): Django 5.2's `CompositePrimaryKey`. `pk: new CompositePrimaryKey('a', 'b')`
+is a virtual field (`concrete: false`, no column, `editable: false`) that must be named `pk` (else `ImproperlyConfigured`
+when the model is prepared; Django reports `fields.E013` at check time). `_meta.pk` is that field, `_meta.pkFields` its
+members (`[pk]` for a single-column key), `_meta.isCompositePk`, `_meta.isPkField(f)`; members keep
+`primaryKey: false`. `instance.pk` is an array (a fresh copy on every read; assigning an array or `null` sets the
+members). Shared SQL helpers live in `orm/src/query/pk.ts` (`pkMatch`, `pkIn`, `pkColumnsSql`, `pkKey`, `isPkSet`):
+`save()`, `delete()`, `refreshFromDb()`, `bulkUpdate()`, the collector and `update()`/fast deletes
+(`("a", "b") IN (SELECT a, b …)` row values when the filter needs a join) match on every member column; a composite
+key never forces an INSERT and has no `RETURNING`. Lookups on `pk` are Django's tuple lookups (`exact`, `in`, `gt`,
+`gte`, `lt`, `lte`, `isnull`), compiled to per-column conditions; a long `pk__in` list on SQLite/D1 is one
+`json_each` parameter. `orderBy('pk')` and `values('pk')` expand to the members. `Count('pk')` counts the first
+member; other aggregates (and `COUNT(DISTINCT)`) throw. **Deliberate differences:** Django's `ValueError`s are
+`TypeError`s; `inBulk()` throws (a `Map` can't be keyed by an array); `dumpdata` writes the pk as a list (`loaddata`
+also takes Django's JSON string). Schema: `CREATE TABLE … PRIMARY KEY ("a", "b")` (`TableDefinition.pkColumns`, kept
+by SQLite rebuilds); drizzle tables get a `primaryKey({ columns })`. Migrations serialise
+`pk: { type: 'CompositePrimaryKey', fieldNames }`; `RenameField` of a member rewrites `fieldNames`; the autodetector
+never splits a member out of `CreateModel`; migrating to or from a composite key or changing its members throws
+`MigrationError` in `makemigrations` and `NotSupportedError` in the schema editor (as in Django, unsupported).
+System checks (registered by `@ghuri/orm` under the `models` tag): `models.E042` (member missing, null, non-local,
+duplicated column), `fields.E100` (AutoField member), `fields.E347` (FK / O2O / M2M to a composite-key model;
+`ForeignKey.targetField` also throws). `ForeignObject` is not implemented. Other packages: `ModelSerializer` leaves
+the pk out of `'__all__'` (explicit `'pk'` is a `ReadOnlyField`); rest `getObject()` / hyperlinks by `pk`, graphql relay
+`Node` (without `resolveId`) and `lookupField()` of mutations, and agents `ModelTools` detail actions throw clearly;
+`AdminSite.register()` refuses the model, as Django's does.
+
 **orm update() SQL** (as built, 0.1.0-alpha.7): `QuerySet.update()` writes a plain filter into the UPDATE's own WHERE,
 `UPDATE "t" AS "U0" SET … WHERE ("U0"."x" = …)`, so it is a compare-and-set between concurrent Postgres connections:
 under READ COMMITTED an UPDATE that waited for another re-checks its own WHERE on the new row version, but never a
