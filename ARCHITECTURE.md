@@ -984,6 +984,36 @@ than the AI SDK's wrapped validation error, and the history keeps the raw argume
 shape results after `invoke()` (rows of `results` for paginated lists). `examples` are rendered into the
 description (portable across providers) rather than provider-specific input-example fields.
 
+**agents runs: saving, errors, cost, approvals, owners, remote MCP tools** (as built, unreleased after 0.1.0-alpha.7):
+- *Saving.* Messages are saved step by step by a per-run recorder fed from `prepareStep` (its `responseMessages`
+  include tool calls approved earlier, which the AI SDK runs before the first step) and `onStepEnd`; the input is
+  saved with the first response messages, so a run failing before its first step leaves nothing (a retry starts
+  clean) and one failing later keeps every executed tool call. Background jobs carry `after` (the conversation's
+  last message id at enqueue); `runJob()` continues a retry with no new input after what an earlier attempt saved,
+  and returns a saved answer (or a stop for approvals) without calling the model.
+- *Errors.* `stream()` passes `onError` to `streamText` and rejects `done` with that error instead of the AI SDK's
+  `NoOutputGeneratedError`; an `error` chunk (finish reason `error`) fails the run too.
+- *Cost.* `AgentRunResult.stepUsage` (one entry per model call) and `cost`; `AGENTS.PRICES` ($/MTok with `cachedInput`,
+  `cacheWrite` and `above: { tokens }` long-context rates, applied per call; or a function). Migration
+  `0004_cache_cost`: `Run.cacheWriteTokens`, `Run.cost` (Decimal 16/8), `Run.stepUsage`, `Usage.cacheWriteTokens`.
+  A failed run counts the usage of its finished steps. Cost is kept out of `agents_usage` (limits stay in tokens).
+- *Instructions* may be AI SDK `SystemModelMessage`s (prompt-cache breakpoints); the `toolSearch` note joins the last.
+- *History storage.* `Message.content` is a `TextField` holding `JSON.stringify(content)` (migration
+  `0005_message_text`, `jsonb::text` on Postgres): `jsonb` reordered keys, so replayed tool results and thinking
+  blocks no longer matched what the provider signed or cached. `message.parts()` / `toModelMessage()` parse it.
+- *Approvals.* `needsApproval` on tools and toolkits maps to the AI SDK's call-level `toolApproval` ('user-approval');
+  pending approvals are derived from the history (requests without a response or a result), not stored in a table.
+  Decisions become a `tool` message of `tool-approval-response` parts and the AI SDK runs/denies the calls; every
+  pending approval must be decided (`InvalidApproval`, 400); a new message instead prepends a denial message with
+  `execution-denied` results so the history stays valid. No HMAC signing (`experimental_toolApprovalSecret`):
+  approval requests live server-side in the conversation, clients only send ids.
+- *Owners.* `RunOptions.owner` / `Agent.getConversationOwner(user, request)`: field values of the conversation model
+  used for create and lookup instead of `AUTH_USER_MODEL` ownership (keys checked against the model, empty refused).
+- *Remote MCP tools.* `McpClientTools` (Streamable HTTP client, protocol `2025-06-18`, sessions, JSON/SSE, paged
+  `tools/list`); toolkits may implement `loadTools(ctx)`, awaited by `Agent.loadTools()` in `prepare()`, while
+  `getTools()` stays synchronous (the MCP server and `toolReport()` cannot list a per-run toolkit). Remote tools are
+  sorted by name; `redirect: 'manual'`, capped bodies and `checkUrl` guard untrusted URLs. No Django equivalent.
+
 ---
 
 ## 15. `@ghuri/graphql` (graphene-django style)
