@@ -988,8 +988,9 @@ description (portable across providers) rather than provider-specific input-exam
 - *Saving.* Messages are saved step by step by a per-run recorder fed from `prepareStep` (its `responseMessages`
   include tool calls approved earlier, which the AI SDK runs before the first step) and `onStepEnd`; the input is
   saved with the first response messages, so a run failing before its first step leaves nothing (a retry starts
-  clean) and one failing later keeps every executed tool call; a step cut off by a provider error keeps its tool
-  calls but not its partial text. Messages carry the run that saved them (`Message.runId`, migration
+  clean) and one failing later keeps every executed tool call; a step cut off by a provider error keeps the tool
+  calls that have a result (the AI SDK does not run a call from an errored step) but no partial text, and `run()`
+  fails on finish reason `error` like `stream()`. Messages carry the run that saved them (`Message.runId`, migration
   `0004_message_run_id`); a background job keeps one `runId` across attempts, so `runJob()` recognizes its own earlier
   attempt (not "anything after N", which mistook another job's or a chat's messages for its own): it continues with no
   new input, returns a saved answer (or a stop for approvals), or does not run when the conversation went on after
@@ -1012,9 +1013,11 @@ description (portable across providers) rather than provider-specific input-exam
   be decided (`InvalidApproval`, 400); a new message instead prepends a denial message with `execution-denied`
   results so the history stays valid. Single use: before anything runs, a run claims its decisions (or a superseding
   message its denials) with one INSERT into `agents.ToolApproval` (unique `approvalId`, migration
-  `0007_tool_approval`) and saves the decision message; the losing claimant gets `ApprovalConflict` (409). A decided
-  call without a result blocks other turns (409) until `STALE_DECISION_MS` (10 min), then gets an "outcome unknown"
-  result. No HMAC signing (`experimental_toolApprovalSecret`): requests live server-side, clients only send ids.
+  `0007_tool_approval`) and saves the decision message, both in one `atomic()` (D1: the claim is released on failure,
+  and a claim of a still-pending approval expires after `ORPHAN_CLAIM_MS`); the losing claimant gets
+  `ApprovalConflict` (409). A decided call without a result blocks other turns (409) until `STALE_DECISION_MS`
+  (10 min). `ToolApproval.state` (`claimed` → `done` by the executing run before it saves the result, or → `closed`
+  by the one request that writes "outcome unknown") is moved by conditional updates, so each call has one result. No HMAC signing (`experimental_toolApprovalSecret`): requests live server-side, clients only send ids.
   Over MCP the client decides approvals.
 - *Owners.* The conversation model declares `static ownerFields` (like `REQUIRED_FIELDS` on a user model);
   `RunOptions.owner` / `Agent.getConversationOwner(user, request)` give a value for each, used for create and lookup
