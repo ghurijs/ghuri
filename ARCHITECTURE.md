@@ -763,6 +763,20 @@ only unforgeable sources: `CF-Connecting-IP` on Cloudflare (`navigator.userAgent
 `request.cf`), else the socket address `serve()` records with `setRemoteAddr(request, addr)` (a `WeakMap` keyed by the
 `Request`, so `env` stays the settings env), else `c.env.incoming` (plain `@hono/node-server`), else `''`.
 
+**Hono 5** (as built, unreleased): every package peer-depends on `hono` `^5.0.0` (no `^4 || ^5` range: one Hono
+major per release line, and the apps' lockfile picks it), `@hono/node-server` `^2.1.11`, `engines.node` `>=22.12`
+(Hono 5 is ESM only and needs it). What changed for Ghuri: Hono 5 hands non-`Error` throws to `onError` wrapped in a
+plain `Error` with the value as `cause`; core's `unwrapThrown()` undoes that in `createApp`'s `onError` and in
+`handleException()`, so "throw a `Response`" now works from middleware and mounted Hono apps too (before, Hono 4 let
+such throws escape `app.fetch`). `c.req.json()` is `unknown` and `c.req.query()` values may be `undefined` (types
+only). Nothing else Hono 5 removed is used: no runtime adapter entries (`hono/cloudflare-workers`, `hono/bun`, …),
+no `app.mount()` / `req.routePath` / `req.matchedRoutes` (core and tenants already use `hono/route`), no Hono signed
+cookies (Ghuri signs with its own `signing`). The router changes (wildcards, strict trailing slash, empty-matching
+param regexes) do not affect `path()`: converters compile to non-empty `:name{regex}` segments and `rePath()` routes
+are matched by Ghuri on `all('*')`. Not adopted: `hono/handler` (`defineHandler`; experimental, overlaps views and
+DRF serializers), `hono/jsx/signal` (client-side; the admin is server-rendered + htmx), the typed
+`executionCtx.access` (Cloudflare Access; no Ghuri feature reads it yet).
+
 **orm** (github.com/ghurijs/orm):
 - QuerySet compiles with its own SQL builder (not drizzle `sql`); drizzle tables still exist (`getTable`, `getSchema`).
 - Drizzle column builder is `field.drizzleColumn(dialect)` (`field.column` is the column name).
