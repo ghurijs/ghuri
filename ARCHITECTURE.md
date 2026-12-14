@@ -782,6 +782,7 @@ DRF serializers), `hono/jsx/signal` (client-side; the admin is server-rendered +
 - Drizzle column builder is `field.drizzleColumn(dialect)` (`field.column` is the column name).
 - Default reverse accessor is camelCase `${modelName}Set` (e.g. `user.postSet`) with query name `post`; use `relatedName`.
 - `inBulk()` returns a `Map`; `qs.delete()` returns `[total, perModel]`.
+- Date transforms in `values()` (`createdAt__date`, `__year`, …) are part of GROUP BY, and `orderBy()` accepts them.
 - D1 `atomic()` has no rollback; use `connection.batch()` for all-or-nothing.
 - Results typed as the subclass need `declare static objects: Manager<Post>`.
 - Extra exports: `Prefetch`, `Value`, `Lower`, `Upper`, `Length`, `Coalesce`, `Concat`, `Now`, `RawSQL`, `Func`,
@@ -897,6 +898,10 @@ Altering a generated field other than renaming it raises Django's "Modifying Gen
 **auth** (as built): app labels `contenttypes`, `auth`, `sessions`, `authtoken`, `token_blacklist`; Django table names
 (`auth_user`, `django_content_type`, `django_session`, …); hashes/signing/sessions byte-compatible with Django; default PBKDF2
 100,000 iterations (higher counts verified via JS fallback and rehashed on login). REST auth classes in `@ghuri/auth/rest`.
+**Deliberate differences:** the token endpoints (`ObtainAuthTokenView` and the JWT views) apply
+`REST_FRAMEWORK.DEFAULT_THROTTLE_CLASSES`, read structurally (no `@ghuri/rest` import), with the client as anonymous;
+`throttleClasses` / `throttleScope` override them. DRF's `ObtainAuthToken` has `throttle_classes = ()`. A user's password
+hash is left out of `toJSON()` and of `util.inspect` output (logs, on Node and workerd).
 
 **storage** (as built): `FieldFile.toJSON()` returns the stored name; assign uploads with `upload(file)`; `presignedUrl()` (S3 only).
 
