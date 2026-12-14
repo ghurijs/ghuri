@@ -81,6 +81,8 @@ Docs (`cd docs`): `npm run build` (Astro/Starlight; also generates `llms.txt` / 
 - Conventional Commits with the package as scope: `feat(orm): …`, `fix(cli): …`, `test(core): …`,
   `docs(orm): …`, `chore(core): release 0.1.0-alpha.1`. The meta repo uses `docs: …` / `chore: …`.
 - Commit only when asked. Do not bump versions or edit CHANGELOG entries for a release unless asked.
+- A CLI release needs a `create-ghuri` release that requires it (`"@ghuri/cli": "^<new version>"`): npx reuses its cached
+  copy, old templates included, while `create-ghuri`'s version is unchanged. `scripts/publish-all.sh` checks this.
 - Packages are alpha. `scripts/publish-all.sh` picks the dist-tag per package: **`latest`** while a package has no
   stable release (so `npm create ghuri` and `npm install` get the newest alpha), `next` for prereleases once a
   stable release exists; `scripts/publish-all.sh <tag>` forces one, and `--sync-latest` re-points `latest` without
