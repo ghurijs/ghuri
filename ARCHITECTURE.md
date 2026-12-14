@@ -2389,6 +2389,13 @@ Errors (extend `GhuriError`): `VectorsError`, `InvalidVectorStore`, `EmbeddingEr
     backend and `update_index --tenant`;
   - providers with stubbed `fetch` and AI bindings, the migration check, `ghuri check` messages and the agents
     tool inside a real `Agent`.
+- **Deleted tenants:** when a `TENANTS.MODEL` row is deleted (`postDelete`, then `onCommit()`), every tenant-scoped index
+  is cleared for it: `VectorIndex.clearTenant(pk)`, as a `vectors.index` job (`op: 'clearTenant'`) when `@ghuri/tasks` is
+  loaded. The model is read from `TENANTS.MODEL`, without importing `@ghuri/tenants`. Such jobs name the tenant and are
+  enqueued outside the request's carried context, because a worker cannot restore a deleted tenant. For the same reason
+  `ModelIndex` deletes take the tenant from the row's foreign key. `clear_index --tenant` accepts a deleted tenant and
+  skips `tenant: false` indexes. Limit: a `{ namespace }` whose full name is over 64 bytes is stored hashed and is not
+  found by `clearTenant()`.
 - **Not yet:**
   - Vectorize is not tested end to end; Miniflare has no Vectorize and the remote index needs an account.
   - pgvector is not tested on a Postgres server (postgres.js / Hyperdrive), only on PGlite.
@@ -2578,6 +2585,8 @@ option without changing the table.
   SSE (`429`, `Retry-After`, no conversation); `GET usage/`; MCP `isError`; both `enqueue()` paths and both queued
   executions; the admin registration. `@ghuri/tenants` tests pass against the new build. **Not tested:** D1
   (Miniflare); the package has no D1 harness. `ON CONFLICT DO NOTHING` is supported by D1's SQLite.
+- **Project views:** `@ghuri/agents` registers a core exception handler for `UsageLimitExceeded`, so any view answers the
+  chat view's 429 with `Retry-After`. A project's own handler or `EXCEPTION_HANDLER` comes first.
 - **Not yet:** partial usage of a failed run (a model error at step 3 loses steps 1–2; the AI SDK throws without
   usage), hard limits / reservations, cost weighting (`USAGE_COST`), per-agent budgets, hourly windows, a way for
   `@ghuri/tasks` to fail a task without retries. `ghuri eval` runs count against the eval user like any run.

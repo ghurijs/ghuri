@@ -125,7 +125,7 @@ await runAsTenant(store, () => handbook.index({ key: 'faq', text }))   // queue/
 export const legal = new VectorIndex('platform.legal', { tenant: false })   // shared by every tenant
 ```
 
-No tenant -> `index`, `search`, `delete`, `clear`, `keys` and `update` throw `TenantRequired`, also inside `withoutTenant()`. There is no cross-tenant search: platform code loops over tenants. Vectorize isolates by native namespace; the other stores add `namespace = ...` to every query. `ModelIndex.search()` loads rows through `objects`, so tenant managers apply too.
+No tenant -> `index`, `search`, `delete`, `clear`, `keys` and `update` throw `TenantRequired`, also inside `withoutTenant()`. There is no cross-tenant search: platform code loops over tenants. Vectorize isolates by native namespace; the other stores add `namespace = ...` to every query. `ModelIndex.search()` loads rows through `objects`, so tenant managers apply too. Deleting a `TENANTS.MODEL` row deletes the tenant's vectors (since alpha.2; do not write a `preDelete` receiver for it). For tenants deleted earlier or with raw SQL: `await clearTenantVectors(pk)` or `ghuri clear_index --tenant pk`.
 
 ## Model indexes (kept in sync by signals)
 
@@ -219,7 +219,7 @@ npx wrangler vectorize create-metadata-index mysite-default --property-name=sect
 | Command | Does |
 |---|---|
 | `npx ghuri update_index [index...] [--tenant pk] [--namespace n] [--batch-size 100] [--force]` | index every row of each `ModelIndex` (unchanged skipped, gone rows removed); plain `VectorIndex`es are skipped |
-| `npx ghuri clear_index [index...] [--tenant pk] [--namespace n]` | delete the vectors and manifest rows |
+| `npx ghuri clear_index [index...] [--tenant pk] [--namespace n]` | delete the vectors and manifest rows; `--tenant` works for a deleted tenant and skips shared indexes |
 | `npx ghuri rebuild_index [index...] [--tenant pk] [--namespace n] [--batch-size n]` | clear, then update with force |
 | `npx ghuri createvectortable [--store alias]` | `CREATE EXTENSION IF NOT EXISTS vector`, table and ANN index of each `pgvector()` store |
 
