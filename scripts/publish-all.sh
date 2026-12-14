@@ -76,6 +76,25 @@ if [ "$MODE" = sync ]; then
   exit 0
 fi
 
+# `npm create ghuri` reuses npx's cached copy while create-ghuri's version is unchanged, with the old @ghuri/cli (and its
+# templates) inside. So every CLI release needs a create-ghuri release that requires it.
+check_create_ghuri() {
+  local cli range version published
+  cli=$(node -p "require('./packages/cli/package.json').version")
+  version=$(node -p "require('./packages/create-ghuri/package.json').version")
+  range=$(node -p "require('./packages/create-ghuri/package.json').dependencies['@ghuri/cli']")
+  if [ "$range" != "^$cli" ]; then
+    echo "create-ghuri requires @ghuri/cli $range, but packages/cli is $cli. Set it to ^$cli and release a new create-ghuri."
+    return 1
+  fi
+  published=$(npm view "create-ghuri@$version" 'dependencies.@ghuri/cli' 2>/dev/null) || published=""
+  if [ -n "$published" ] && [ "$published" != "$range" ]; then
+    echo "create-ghuri@$version is already on npm with @ghuri/cli $published. Bump create-ghuri's version."
+    return 1
+  fi
+}
+check_create_ghuri
+
 npm run build
 for p in "${ORDER[@]}"; do
   name=$(node -p "require('./packages/$p/package.json').name")
