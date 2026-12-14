@@ -265,7 +265,7 @@ AGENTS: {
 ```
 
 - Checked before every run starts (`run()`, `stream()`, the chat view, MCP `ask_<agent>`, `enqueue()`, the queued run) and counted when it ends. Only the scopes you name are counted; nothing happens without the setting.
-- Over the limit: `run()` / `enqueue()` throw `UsageLimitExceeded` (`subject`, `period`, `limit`, `used`, `resetsAt`, `wait`); the chat view answers `429` with `Retry-After` (`usageThrottled(err)` builds the `Throttled`); MCP returns an `isError` result.
+- Over the limit: `run()` / `enqueue()` throw `UsageLimitExceeded` (`subject`, `period`, `limit`, `used`, `resetsAt`, `wait`); the chat view and, since alpha.11, any project view that lets it through answer `429` with `Retry-After` (no try/catch needed; `registerExceptionHandler(UsageLimitExceeded, ...)` changes it); MCP returns an `isError` result.
 - Read usage for a "used X of Y" UI: `await getUsage({ user })` or `GET <agents prefix>/usage/` (`UsageView`) -> `{ used, limit, remaining, resetsAt }` per scope and period.
 - Signals `usageLimitReached`, `usageRecorded`; `import '@ghuri/agents/admin'` shows `Usage` and `Run`.
 - Plan limits from `@ghuri/billing`: `tenant: usageLimits('agentTokens')` (or the whole setting); see billing.md.
