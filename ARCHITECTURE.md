@@ -791,6 +791,16 @@ DRF serializers), `hono/jsx/signal` (client-side; the admin is server-rendered +
   (compare as given). `@ghuri/rest` writes exact modes as digit strings (`BigIntegerField`); GraphQL's `BigInt` is a
   number while safe, else a string.
 - Date transforms in `values()` (`createdAt__date`, `__year`, …) are part of GROUP BY, and `orderBy()` accepts them.
+- **The same errors on every database** (so SQLite/D1 tests catch what fails on Postgres): constraint `condition`,
+  check `check` and index `condition` take a `Q` (Django's `UniqueConstraint(condition=Q(...))` /
+  `CheckConstraint`), compiled by `BaseSchemaEditor.conditionSql()` like `expressionSql()` (no joins, unqualified
+  columns, inlined literals); strings stay raw SQL. Migration state keeps `Q` instances (`cloneOption`), the writer
+  emits `Q({...})` / `Q.and|or(...)` / `.not()` with `Q` imported from `@ghuri/orm/migrations`, and `canonicalJson`
+  compares them by filters (a one-filter child Q equals the filter). `Field.dbSaveParam()` refuses text over the
+  `varchar(n)` of the field's Postgres column type on SQLite/D1 with `DataError("value too long for type character
+  varying(n) (Model.field)")`, counting code points (beyond Django). `UUIDField.getPrepValue()`/`toDb()` validate
+  strings (`ValidationError` “x” is not a valid UUID.), so lookups and saves of a non-UUID fail everywhere; text
+  lookups (`__startswith`…) are unaffected. Postgres SQLSTATE class 22 maps to `DataError`.
 - **Fetch modes** (Django 6.1): `qs.fetchMode(FETCH_ONE | FETCH_PEERS | FETCH_RAISE)` sets `_state.fetchMode` on the
   instances a query loads (and on their `selectRelated` objects). `FETCH_PEERS` gives them a shared `PeerGroup` (weak
   references, one in-flight query per relation): the first read of a forward FK or reverse one-to-one loads it for every
