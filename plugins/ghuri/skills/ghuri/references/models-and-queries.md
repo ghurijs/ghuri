@@ -67,7 +67,8 @@ export class Comment extends Model({
 | `UUIDField` | `string` | `default: () => crypto.randomUUID()` |
 | `GenericIPAddressField` | `string` | `protocol`, `unpackIpv4` |
 | `IntegerField`, `BigIntegerField`, `SmallIntegerField`, `PositiveIntegerField`, `PositiveBigIntegerField`, `PositiveSmallIntegerField`, `FloatField` | `number` | |
-| `DecimalField` | `string` (`'19.99'`) | `maxDigits`, `decimalPlaces`; never a float |
+| `BigIntegerField`, `PositiveBigIntegerField`, `BigAutoField` with `mode: 'bigint' \| 'string'` | `bigint` / `string` | exact over 64 bits (Snowflake ids). Default mode raises `DataError` beyond 2^53. REST writes them as strings |
+| `DecimalField` | `string` (`'19.99'`) | `maxDigits`, `decimalPlaces`; never a float. Both `null`: unbounded `numeric` on Postgres. SQLite/D1 refuse more than 15 significant digits (`DataError`) |
 | `BooleanField`, `NullBooleanField` | `boolean` | |
 | `DateField` | `string` `'YYYY-MM-DD'` | `autoNow`, `autoNowAdd` |
 | `DateTimeField` | `Date` | `autoNow`, `autoNowAdd` (stored UTC) |

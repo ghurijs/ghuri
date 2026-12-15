@@ -782,6 +782,14 @@ DRF serializers), `hono/jsx/signal` (client-side; the admin is server-rendered +
 - Drizzle column builder is `field.drizzleColumn(dialect)` (`field.column` is the column name).
 - Default reverse accessor is camelCase `${modelName}Set` (e.g. `user.postSet`) with query name `post`; use `relatedName`.
 - `inBulk()` returns a `Map`; `qs.delete()` returns `[total, perModel]`.
+- **64-bit integers and decimals** (beyond Django; Python numbers are exact). `BigIntegerField`, `PositiveBigIntegerField`
+  and `BigAutoField` take `mode: 'number' | 'bigint' | 'string'`. Nothing is rounded silently: `'number'` raises `DataError`
+  beyond 2^53 on read and write. SQLite and D1 drivers return rounded numbers, so exact modes are selected with
+  `CAST(… AS TEXT)` (`Field.selectSql()`, outermost select list and RETURNING only) and drizzle reads of such values are
+  refused. `DecimalField({ maxDigits: null, decimalPlaces: null })` is Postgres' `numeric`; SQLite/D1 refuse to save more
+  than 15 significant digits. Saving goes through `Field.dbSaveParam()` (rounds, refuses), lookups through `dbParam()`
+  (compare as given). `@ghuri/rest` writes exact modes as digit strings (`BigIntegerField`); GraphQL's `BigInt` is a
+  number while safe, else a string.
 - Date transforms in `values()` (`createdAt__date`, `__year`, …) are part of GROUP BY, and `orderBy()` accepts them.
 - D1 `atomic()` has no rollback; use `connection.batch()` for all-or-nothing.
 - Results typed as the subclass need `declare static objects: Manager<Post>`.
