@@ -93,7 +93,7 @@ const rating = new IntegerField({ validators: [new MinValueValidator(1), new Max
 
 ## Meta options
 
-`dbTable`, `ordering`, `verboseName`, `verboseNamePlural`, `uniqueTogether` (`[['author', 'slug']]`), `indexes` (`{ fields, name?, unique?, condition? }`, `-field` = descending), `constraints` (`{ type: 'unique', fields, name, condition? }` or `{ type: 'check', check: 'views >= 0', name }`), `abstract`, `permissions` (`[['publish_post', 'Can publish posts']]`), `defaultPermissions`, `getLatestBy`, `appLabel`, `managed`, `defaultManagerName`.
+`dbTable`, `ordering`, `verboseName`, `verboseNamePlural`, `uniqueTogether` (`[['author', 'slug']]`), `indexes` (`{ fields, name?, unique?, condition? }`, `-field` = descending), `constraints` (`{ type: 'unique', fields, name, condition?: Q({ isDefault: true }) }` or `{ type: 'check', check: Q({ views__gte: 0 }), name }`; write conditions with `Q()`, never SQL text like `"is_default" = 1`, which only works on SQLite/D1), `abstract`, `permissions` (`[['publish_post', 'Can publish posts']]`), `defaultPermissions`, `getLatestBy`, `appLabel`, `managed`, `defaultManagerName`.
 
 Abstract base model (no multi-table inheritance, no proxy models):
 
