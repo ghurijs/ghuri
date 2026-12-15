@@ -791,6 +791,15 @@ DRF serializers), `hono/jsx/signal` (client-side; the admin is server-rendered +
   (compare as given). `@ghuri/rest` writes exact modes as digit strings (`BigIntegerField`); GraphQL's `BigInt` is a
   number while safe, else a string.
 - Date transforms in `values()` (`createdAt__date`, `__year`, …) are part of GROUP BY, and `orderBy()` accepts them.
+- **Fetch modes** (Django 6.1): `qs.fetchMode(FETCH_ONE | FETCH_PEERS | FETCH_RAISE)` sets `_state.fetchMode` on the
+  instances a query loads (and on their `selectRelated` objects). `FETCH_PEERS` gives them a shared `PeerGroup` (weak
+  references, one in-flight query per relation): the first read of a forward FK or reverse one-to-one loads it for every
+  live peer with one `__in` query. `FETCH_RAISE` rejects with `FieldFetchBlocked("Fetching of Post.author blocked.")`.
+  Objects loaded for an instance (accessors, related managers, prefetches) get its mode. Deferred fields are never
+  loaded on read in Ghuri, so modes do not touch them.
+- **Repeated-query warning** (beyond Django): with `DEBUG`, `requestStarted`/`requestFinished` receivers count each
+  `SELECT` per request in the context state (one `onQuery` listener, added on the first DEBUG request) and
+  `console.warn` the statements run `REPEATED_QUERY_WARNING` times or more (default 5, `false` off).
 - D1 `atomic()` has no rollback; use `connection.batch()` for all-or-nothing.
 - Results typed as the subclass need `declare static objects: Manager<Post>`.
 - Extra exports: `Prefetch`, `Value`, `Lower`, `Upper`, `Length`, `Coalesce`, `Concat`, `Now`, `RawSQL`, `Func`,
@@ -922,6 +931,13 @@ view serves; a `--file` ending in `.json` defaults to JSON. YAML comes from a bu
 the address `NUM_PROXIES` hops from the end, `0` ignores the header). DRF trusts the whole header when `NUM_PROXIES` is
 `None`, which lets any client pick a fresh rate-limit bucket per request. Otherwise `getIdent()` uses core's
 `getRemoteAddr(c)` (via the overridable `BaseThrottle.getRemoteAddr(request)`).
+**Opt-in addition to DRF:** with `REST_FRAMEWORK.AUTO_PREFETCH_RELATED: true` (default `false`, like `GRAPHQL.OPTIMIZE`),
+`ListSerializer.toRepresentation()` calls `prefetchRelatedObjects(items, getPrefetchLookups(items))` before rendering
+two or more model instances of one class. The default lookups are
+`relationLookups(child, Model)`: relation chains read by the child's readable fields (nested serializers recursively,
+many-related fields, dotted sources), minus the last step of a pk-only foreign key field. Already loaded relations
+(`selectRelated`, a `Prefetch`) are skipped by `prefetchRelatedObjects`. 20 nested posts: 40 relation queries became 3
+(D1 and Postgres).
 
 **mail** (as built, github.com/ghurijs/mail): `django.core.mail` with camelCase names and async sending: `sendMail`,
 `sendMassMail`, `mailAdmins`, `mailManagers`, `EmailMessage`, `EmailMultiAlternatives`, `getConnection`,

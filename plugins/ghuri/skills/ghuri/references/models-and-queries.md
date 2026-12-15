@@ -208,6 +208,7 @@ for await (const p of Post.objects.filter({ published: true }).iterator(500)) { 
 | `filter(a=1, b__gt=2)` | `filter({ a: 1, b__gt: 2 })` |
 | `order_by('-x')`, `qs[:10]`, `qs[10:20]` | `orderBy('-x')`, `slice(0, 10)`, `slice(10, 20)` |
 | `select_related`, `prefetch_related` | `selectRelated('author')`, `prefetchRelated('tags', 'comments')` |
+| `fetch_mode(models.FETCH_PEERS)` (Django 6.1) | `fetchMode(FETCH_PEERS)` (also `FETCH_ONE`, `FETCH_RAISE` → `FieldFetchBlocked`) |
 | `values('id')`, `values_list('id', flat=True)` | `values('id')`, `valuesList('id', { flat: true })` |
 | `get_or_create(slug=s, defaults={...})` | `getOrCreate({ slug: s }, { defaults: {...} })` -> `[obj, created]` |
 | `update_or_create(...)` | `updateOrCreate(lookup, { defaults, createDefaults })` -> `[obj, created]` |

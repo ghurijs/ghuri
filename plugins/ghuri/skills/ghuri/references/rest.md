@@ -137,7 +137,7 @@ export class CommentSerializer extends ModelSerializer<Comment> {
 }
 ```
 
-FK defaults to `PrimaryKeyRelatedField`, M2M to an array of pks; writable relation fields need `queryset` (or `readOnly: true`). Nested serializers (`comments = new CommentSerializer({ many: true, readOnly: true })`) are read-only; for nested writes override `create()`/`update()`. `ModelSerializer.create()/update()` set M2M fields after save automatically. Use `selectRelated`/`prefetchRelated` in the view queryset to avoid N+1; prefer `annotate({ n: Count('comments') })` + `IntegerField({ readOnly: true })` over a per-row `SerializerMethodField` count on big lists.
+FK defaults to `PrimaryKeyRelatedField`, M2M to an array of pks; writable relation fields need `queryset` (or `readOnly: true`). Nested serializers (`comments = new CommentSerializer({ many: true, readOnly: true })`) are read-only; for nested writes override `create()`/`update()`. `ModelSerializer.create()/update()` set M2M fields after save automatically. Use `selectRelated`/`prefetchRelated` in the view queryset to avoid N+1, or set `REST_FRAMEWORK.AUTO_PREFETCH_RELATED: true` (Ghuri only, default `false`): a list serializer then prefetches the relations its child reads (nested serializers, many-related fields, `source: 'author.name'`) for the whole list, one query per relation. `SerializerMethodField` queries are not covered (a DEBUG warning names repeated queries); prefer `annotate({ n: Count('comments') })` + `IntegerField({ readOnly: true })` over a per-row `SerializerMethodField` count on big lists.
 
 ## Views
 
