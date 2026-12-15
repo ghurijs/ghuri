@@ -1075,6 +1075,20 @@ description (portable across providers) rather than provider-specific input-exam
   declared ones or `find_tools` are skipped with a warning. `redirect: 'manual'`, capped bodies, SSE read up to the
   reply, reads cancelled on abort; `checkUrl` is the only SSRF guard (documented). No Django equivalent.
 
+**agents long conversations** (as built, beyond the AI SDK): `history` on an agent (or `AGENTS.HISTORY`;
+`false` opts out) = `{ maxMessages?, maxTokens?, summarize?, keepToolResults? }`, checked at the start of every
+run (`ImproperlyConfigured`; `summarize` needs a limit). `prepare()` calls `shapeHistory()`: `loadHistory()` reads
+the latest `ConversationSummary` (FK to the swappable conversation, `throughMessage` = last covered `Message.id`,
+`content`, `model`, tokens; migration `0008`) and only the messages after it. `cutIndex()` cuts at a user message
+only (a tool call keeps its result) and never inside the last turn; over a limit it cuts to half of it (hysteresis:
+a stable prefix for prompt caching). `maxTokens` estimates `ceil(len(stored JSON) / 4) + 4` per message. A cut saves
+a row; with `summarize`, `generateText()` (agent's model or `summarize.model`, `DEFAULT_SUMMARY_INSTRUCTIONS`) gets
+the previous summary plus a clipped transcript of the cut messages, its tokens go through `recordUsage(…, { runs:
+0 })`, and a failure (not an abort) warns and saves no row (the run sends the window). The summary is appended to the
+instructions after the tool-search note (`SUMMARY_HEADING`) and is `ctx.summary`. `keepToolResults` copies older
+turns' `tool-result` parts over 200 characters as `{ type: 'text', value: OMITTED_RESULT_NOTE }` (errors and denials
+kept). The stored messages and the conversation endpoints are unchanged.
+
 ---
 
 ## 15. `@ghuri/graphql` (graphene-django style)

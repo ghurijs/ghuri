@@ -56,6 +56,7 @@ export default defineSettings((env) => ({
 | `TRACE_RUNS` | `false` | Save a `Run` row per run (`{ messages: true }` also stores prompts and answers) |
 | `STRICT_TOOL_INPUT` | `false` | Validate tool arguments against their schemas before tools run |
 | `CONVERSATION_MODEL` | `'agents.Conversation'` | Swappable conversation model (`'app_label.Model'`), set before the first migrate |
+| `HISTORY` | none (all) | `{ maxMessages?, maxTokens?, summarize?: true \| { model, instructions }, keepToolResults? }` for agents without `history` |
 
 No other keys exist. Without `PROVIDERS` keys, `anthropic:` / `openai:` read `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` from env.
 
@@ -128,6 +129,7 @@ export class SupportAgent extends Agent {
 | `permissionClasses` | REST permission classes for HTTP/MCP access |
 | `maxSteps`, `temperature`, `maxOutputTokens`, `providerOptions` | AI SDK call settings |
 | `memory` | `true` by default; `false` = stateless |
+| `history` | `{ maxMessages: 40, summarize: true, keepToolResults: 3 }`: send only what fits; oldest whole turns cut (to half the limit), summarized into the instructions; `false` = send all even with `AGENTS.HISTORY`. DB keeps every message (`ConversationSummary` rows record cuts) |
 | `beforeRun(ctx)`, `onToolCall(call, ctx)`, `afterRun(result, ctx)` | hooks; throw `ToolError` in `onToolCall` to refuse a call |
 
 ## Tools
