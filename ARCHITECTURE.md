@@ -1099,6 +1099,25 @@ instructions after the tool-search note (`SUMMARY_HEADING`) and is `ctx.summary`
 turns' `tool-result` parts over 200 characters as `{ type: 'text', value: OMITTED_RESULT_NOTE }` (errors and denials
 kept). The stored messages and the conversation endpoints are unchanged.
 
+**agents reliable chat** (as built): *Turns.* `ConversationTurn` (one row per conversation: `runId`, `startedAt`,
+`expiresAt`, `finishedAt`, `resumable`; migration `0009`) is a lease taken in `prepare()` after the conversation is
+found or created and before the history is read: one compare-and-set `UPDATE … WHERE expiresAt <= now OR finishedAt
+IS NOT NULL OR runId = mine` (the same run id takes its own turn back: job retries), else an `INSERT` the unique
+column guards (`IntegrityError` = busy). Exactly one of 25 concurrent takers wins on Postgres 17 (fresh, held,
+released, expired). `TURN_LEASE_MS` 60 s, renewed every 20 s by a timer until `release()` (in `finish()` after the
+messages are saved, in `fail()`, and in `prepare()` when anything after the take throws). Busy: `ConversationBusy`
+(`retryAfter` ≤ 5 s) → HTTP 409 `conversation_busy` + `Retry-After`; `RunOptions.waitForTurn` polls with backoff;
+`runJob()` waits `BACKGROUND_TURN_WAIT_MS` (60 s); `Agent.concurrentTurns` opts out. Approval claims stay as the second
+line of defence. *Keep-alive.* `uiStreamResponse()` wraps every agent SSE body in `withKeepAlive()` (`: keep-alive`
+after `AGENTS.STREAM_KEEPALIVE` ms of silence, default 15 000). *Resumable* (opt-in `resumableStreams` /
+`AGENTS.RESUMABLE_STREAMS`): `AgentStream.toUIMessageStream()` tees the UI stream; `recordStream()` writes one
+`StreamChunk` row (`data` = JSON array, `seq`, `last`) every 250 ms on its own branch (kept alive by `waitUntil`), so a
+disconnected client does not stop it. `AgentStreamResumeView` (`<name>/chat/<uuid:id>/stream`, the URL
+`DefaultChatTransport.reconnectToStream` requests) answers 204 without a running resumable turn, else replays and
+follows rows (`followStream()`, 300 ms polls) until the `last` row, or 5 s of silence after the turn ended. A
+conversation's chunks of earlier runs are deleted when a turn is taken. Runs already finish and save after a client
+disconnects (the AI SDK result promises consume the stream).
+
 ---
 
 ## 15. `@ghuri/graphql` (graphene-django style)
